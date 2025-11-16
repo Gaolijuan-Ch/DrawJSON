@@ -1,0 +1,259 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="initial-scale=1.0, user-scalable=no, width=device-width" />
+    <title>矩形的绘制和编辑</title>
+    <style>
+      html,
+      body,
+      #container {
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+    <link
+      rel="stylesheet"
+      href="https://a.amap.com/jsapi_demos/static/demo-center/css/demo-center.css"
+    />
+    <script src="https://webapi.amap.com/maps?v=1.4.15&key=您申请的key值&plugin=AMap.RectangleEditor"></script>
+    <script src="https://a.amap.com/jsapi_demos/static/demo-center/js/demoutils.js"></script>
+  </head>
+
+  <body>
+    <input type="file" id="imageSelector" accept="image/*" style="display: none;" onchange="handleImageSelect(event)">
+    
+    <div id="container"></div>
+    <div class="input-card" style="width: 120px">
+      <button class="btn" onclick="loadImage()" style="margin-bottom: 5px">上传图片</button>
+      <button class="btn" onclick="add()" style="margin-bottom: 5px">添加矩形</button>
+      <button class="btn" onclick="open1()" style="margin-bottom: 5px">开始编辑</button>
+      <button class="btn" onclick="close1()" style="margin-bottom: 5px">结束编辑</button>
+      <button class="btn" onclick="generate()" style="margin-bottom: 5px">生成json文件</button>
+    </div>
+    <script>
+    
+      let map;
+      let imageLayer;
+
+      function generate(params) {
+        let arr = points
+        let newArr = []
+        for (let index = 0; index < arr.length; index++) {
+          // 计算建筑物中心点，对角线取中点
+          let xx = parseFloat(((arr[index][0][0] + arr[index][2][0]) / 2).toFixed(6))
+          let yy = parseFloat(((arr[index][0][1] + arr[index][2][1]) / 2).toFixed(6))
+          let lsCenter = [xx, yy]
+          //创建GeoJSON 对象
+          var obj = {
+            type: 'Feature',
+            properties: {
+              name: '建筑',
+              thisCenter: lsCenter,
+              height: 500
+            },
+            geometry: {
+              type: 'Polygon', // 多边形
+              coordinates: [arr[index]]
+            }
+          }
+          newArr.push(obj)
+        }
+
+        let data = newArr
+        let handleDownload = function (content, name) {
+          // 下载保存json文件
+          var eleLink = document.createElement('a')
+          eleLink.download = name + '.json' // 指定下载文件名
+          eleLink.style.display = 'none' 
+
+          var data = JSON.stringify(content, undefined, 4)
+          //生成下载链接并触发下载
+          var blob = new Blob([data], { type: 'text/json' })
+          eleLink.href = URL.createObjectURL(blob)
+          document.body.appendChild(eleLink)
+          eleLink.click()
+          document.body.removeChild(eleLink)
+        }
+        handleDownload(data, 'json文件')
+      }
+
+      var points = []
+      var n = 0
+      arr = []
+      arr1 = []
+      var a1 = 114.543353
+      var b1 = 36.394158
+      var c1 = 114.554655
+      var d1 = 36.399063
+       function add() {
+            n++;
+            var southWest = new AMap.LngLat(a1, b1)
+            var northEast = new AMap.LngLat(c1, d1)
+            var bounds = new AMap.Bounds(southWest, northEast)
+            arr[n] = new AMap.Rectangle({
+                bounds: bounds,
+                strokeColor: 'red',
+                strokeWeight: 1,
+                strokeOpacity: 0.5,
+                strokeDasharray: [30, 10],
+                // strokeStyle还支持 solid
+                strokeStyle: 'dashed',
+                fillColor: 'blue',
+                fillOpacity: 0,
+                cursor: 'pointer',
+                zIndex: 30,
+            })
+            arr[n].setMap(map)
+
+            map.setFitView([arr[n]])
+
+            arr1[n] = new AMap.RectangleEditor(map, arr[n])
+            try {
+                arr1[n].open()
+            } catch (error) {
+
+            }
+            arr1[n].on('adjust', function (event) {
+                // log.info('触发事件：adjust')
+
+            })
+            arr1[n].on('end', function (event) {
+                // log.info('触发事件： end')
+
+                let a = [event.target.B.Il.position.De.bounds.southwest.lng, event.target.B.Il.position.De.bounds.northeast.lat]
+                let b = [event.target.B.Il.position.De.bounds.northeast.lng, event.target.B.Il.position.De.bounds.northeast.lat]
+                let c = [event.target.B.Il.position.De.bounds.northeast.lng, event.target.B.Il.position.De.bounds.southwest.lat]
+                let d = [event.target.B.Il.position.De.bounds.southwest.lng, event.target.B.Il.position.De.bounds.southwest.lat]
+
+                let arr = [a, b, c, d, a,]
+                points.push(arr)
+                a1 = event.target.B.Il.position.De.bounds.northeast.lng;
+                b1 = event.target.B.Il.position.De.bounds.northeast.lat;
+                c1 = event.target.B.Il.position.De.bounds.southwest.lng;
+                d1 = event.target.B.Il.position.De.bounds.southwest.lat;
+                console.log('点', points);
+                // event.target 即为编辑后的矩形对象
+            })
+        }
+        
+
+
+      function open1() {
+        for (let index = 1; index < arr1.length + 1; index++) {
+          arr1[index].open()
+        }
+      }
+
+      function close1() {
+        for (let index = 1; index < arr1.length + 1; index++) {
+          arr1[index].close()
+        }
+      }
+
+      
+      function loadImage() {
+        document.getElementById('imageSelector').click();
+      }
+
+      // 处理选择的图片文件
+      function handleImageSelect(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        // 使用FileReader将图片转为DataURL
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const imageDataUrl = e.target.result;
+          
+          // 如果已有图片图层，先移除旧图层
+          if (imageLayer) {
+            map.remove(imageLayer);
+          }
+          
+          // 创建新的图片图层并添加到地图
+          imageLayer = new AMap.ImageLayer({
+            url: imageDataUrl, // 使用DataURL作为图片源
+            bounds: new AMap.Bounds(
+              [114.51534, 36.38135], // 左下角坐标
+              [114.601, 36.412992]  // 右上角坐标
+            ),
+            zIndex: 2 // 确保图片在地图底图之上
+          });
+        
+          map.add(imageLayer);
+          event.target.value = '';
+        };
+        // 读取文件为DataURL格式
+        reader.readAsDataURL(file);
+      }
+
+      // 初始化地图
+      function initMap() {
+        // 初始创建一个空的图片图层（后续可通过上传图片替换）
+        imageLayer = new AMap.ImageLayer({
+          url: '', // 初始为空
+          bounds: new AMap.Bounds(
+            [114.51534, 36.38135],
+            [114.601, 36.412992]
+          )
+        });
+
+        // 创建地图实例
+        map = new AMap.Map('container', {
+          center: [114.565896, 36.3945],
+          zoom: 15,
+          showBuildingBlock: false,
+          layers: [new AMap.TileLayer(), imageLayer] // 包含底图和图片图层
+        });
+
+        // // 创建圆形标记
+        // var circle = new AMap.Circle({
+        //   center: [114.565596, 36.385829],
+        //   radius: 150,
+        //   borderWeight: 3,
+        //   strokeColor: '#FF33FF',
+        //   strokeOpacity: 1,
+        //   strokeWeight: 6,
+        //   fillOpacity: 0.4,
+        //   strokeStyle: 'dashed',
+        //   strokeDasharray: [10, 10],
+        //   fillColor: '#1791fc',
+        //   zIndex: 50
+        // });
+        // map.add(circle);
+
+        // 鼠标移动画线相关逻辑
+        var oldPoint = []
+        var allPoint = []
+        var diyici = true
+        var polyline
+        var polyline1
+        var first = true
+        map.on('mousemove', (e) => {
+          let xx = [e.lnglat.getLng(), e.lnglat.getLat()]
+          if (oldPoint.length > 0) {
+            if (first) {
+              first = false
+              polyline1 = new AMap.Polyline({
+                path: [oldPoint, xx],
+                strokeColor: '#FF0000',
+                strokeWeight: 2,
+                zIndex: 20
+              })
+              map.add(polyline1)
+            } else {
+              polyline1.setOptions({
+                path: [oldPoint, xx]
+              })
+            }
+          }
+        })
+      }
+
+      
+      window.onload = initMap;
+    </script>
+  </body>
+</html>
